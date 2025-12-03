@@ -1,0 +1,72 @@
+(
+    items: [
+        Function((
+            name: (1),
+            body: (
+                statements: [
+                    Expr((
+                        expr: Call((
+                            callee: Name((
+                                name: (2),
+                                span: (
+                                    start: (
+                                        source_id: 1,
+                                        offset: 17,
+                                    ),
+                                    len: 8,
+                                ),
+                            )),
+                            arguments: [
+                                Literal((
+                                    value: String((3)),
+                                    span: (
+                                        start: (
+                                            source_id: 1,
+                                            offset: 26,
+                                        ),
+                                        len: 14,
+                                    ),
+                                )),
+                            ],
+                            span: (
+                                start: (
+                                    source_id: 1,
+                                    offset: 17,
+                                ),
+                                len: 24,
+                            ),
+                        )),
+                        span: (
+                            start: (
+                                source_id: 1,
+                                offset: 40,
+                            ),
+                            len: 1,
+                        ),
+                    )),
+                ],
+                span: (
+                    start: (
+                        source_id: 1,
+                        offset: 9,
+                    ),
+                    len: 35,
+                ),
+            ),
+            span: (
+                start: (
+                    source_id: 1,
+                    offset: 0,
+                ),
+                len: 44,
+            ),
+        )),
+    ],
+    span: (
+        start: (
+            source_id: 1,
+            offset: 0,
+        ),
+        len: 44,
+    ),
+)

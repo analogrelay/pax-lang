@@ -1,0 +1,9 @@
+$1 = "Hello World";
+#1 = module {
+    main: #2 = block {
+        #3 = str($1)
+        #4 = builtin("@println")
+        #5 = call(#4, [#3])
+        #6 = ret(#2, #5)
+    }
+}
