@@ -1,0 +1,77 @@
+---
+source: pax/tests/parser.rs
+expression: ast
+input_file: pax/tests/testdata/parser/hello_world.pax
+---
+Mod(
+  items: [
+    Fun(FunDef(
+      name: "main",
+      body: BlockStmt(
+        statements: [
+          Expr(ExprStmt(
+            expr: Call(CallExpr(
+              callee: Name(Name(
+                name: "@println",
+                span: Span(
+                  start: Loc(
+                    source: Id(1),
+                    offset: 17,
+                  ),
+                  len: 8,
+                ),
+              )),
+              arguments: [
+                Lit(LitExpr(
+                  value: Str("\"Hello, World\""),
+                  span: Span(
+                    start: Loc(
+                      source: Id(1),
+                      offset: 26,
+                    ),
+                    len: 14,
+                  ),
+                )),
+              ],
+              span: Span(
+                start: Loc(
+                  source: Id(1),
+                  offset: 17,
+                ),
+                len: 24,
+              ),
+            )),
+            span: Span(
+              start: Loc(
+                source: Id(1),
+                offset: 40,
+              ),
+              len: 1,
+            ),
+          )),
+        ],
+        span: Span(
+          start: Loc(
+            source: Id(1),
+            offset: 9,
+          ),
+          len: 35,
+        ),
+      ),
+      span: Span(
+        start: Loc(
+          source: Id(1),
+          offset: 0,
+        ),
+        len: 44,
+      ),
+    )),
+  ],
+  span: Span(
+    start: Loc(
+      source: Id(1),
+      offset: 0,
+    ),
+    len: 44,
+  ),
+)

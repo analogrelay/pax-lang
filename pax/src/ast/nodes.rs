@@ -1,23 +1,24 @@
+use serde::Serialize;
+
 use crate::{Symbol, sources::Span};
-use serde::{Deserialize, Serialize};
 
 /// Represents a complete module, which is a sequence of function definitions
-#[derive(Debug, Serialize, Deserialize, PartialEq)]
-pub struct Module {
+#[derive(Debug, Serialize, PartialEq)]
+pub struct Mod {
     pub items: Vec<Item>,
     pub span: Span,
 }
 
 /// A top-level item in the module
-#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Serialize, PartialEq)]
 pub enum Item {
     /// A function definition
-    Function(FunctionDef),
+    Fun(FunDef),
 }
 
 /// A function definition
-#[derive(Debug, Serialize, Deserialize, PartialEq)]
-pub struct FunctionDef {
+#[derive(Debug, Serialize, PartialEq)]
+pub struct FunDef {
     /// The name of the function
     pub name: Symbol,
     /// The function body
@@ -27,7 +28,7 @@ pub struct FunctionDef {
 }
 
 /// A statement in a block
-#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Serialize, PartialEq)]
 pub enum Stmt {
     /// An expression statement
     Expr(ExprStmt),
@@ -36,7 +37,7 @@ pub enum Stmt {
 }
 
 /// An expression statement
-#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Serialize, PartialEq)]
 pub struct ExprStmt {
     /// The expression
     pub expr: Expr,
@@ -45,7 +46,7 @@ pub struct ExprStmt {
 }
 
 /// A block of statements
-#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Serialize, PartialEq)]
 pub struct BlockStmt {
     /// The statements in the block
     pub statements: Vec<Stmt>,
@@ -54,49 +55,47 @@ pub struct BlockStmt {
 }
 
 /// Represents an expression that produces a value
-#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Serialize, PartialEq)]
 pub enum Expr {
     /// A literal value (number, string, etc.)
-    Literal(Literal),
+    Lit(LitExpr),
     /// A name reference
     Name(Name),
     /// A function call: `name(args)`
     Call(CallExpr),
     /// A binary operation: `left op right`
-    Binary(BinaryExpr),
+    Bin(BinExpr),
     /// A unary operation: `op expr`
-    Unary(UnaryExpr),
-    /// A parenthesized expression: `(expr)`
-    Grouping(GroupingExpr),
+    Unary(UnExpr),
 }
 
 /// A literal value
-#[derive(Debug, Serialize, Deserialize, PartialEq)]
-pub struct Literal {
-    pub value: LiteralValue,
+#[derive(Debug, Serialize, PartialEq)]
+pub struct LitExpr {
+    pub value: Lit,
     pub span: Span,
 }
 
 /// The value of a literal
-#[derive(Debug, Serialize, Deserialize, PartialEq)]
-pub enum LiteralValue {
+#[derive(Debug, Serialize, PartialEq)]
+pub enum Lit {
     /// An integer literal
-    Integer(i64),
+    Int(i64),
     /// A floating-point literal
     Float(f64),
     /// A string literal
-    String(Symbol),
+    Str(Symbol),
 }
 
 /// A name reference
-#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Serialize, PartialEq)]
 pub struct Name {
     pub name: Symbol,
     pub span: Span,
 }
 
 /// A function call expression
-#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Serialize, PartialEq)]
 pub struct CallExpr {
     /// The expression being called
     pub callee: Box<Expr>,
@@ -107,32 +106,25 @@ pub struct CallExpr {
 }
 
 /// A binary operation expression
-#[derive(Debug, Serialize, Deserialize, PartialEq)]
-pub struct BinaryExpr {
+#[derive(Debug, Serialize, PartialEq)]
+pub struct BinExpr {
     pub left: Box<Expr>,
-    pub operator: BinaryOperator,
+    pub operator: BinOp,
     pub right: Box<Expr>,
     pub span: Span,
 }
 
 /// A unary operation expression
-#[derive(Debug, Serialize, Deserialize, PartialEq)]
-pub struct UnaryExpr {
-    pub operator: UnaryOperator,
+#[derive(Debug, Serialize, PartialEq)]
+pub struct UnExpr {
+    pub operator: UnOp,
     pub operand: Box<Expr>,
     pub span: Span,
 }
 
-/// A parenthesized expression
-#[derive(Debug, Serialize, Deserialize, PartialEq)]
-pub struct GroupingExpr {
-    pub expr: Box<Expr>,
-    pub span: Span,
-}
-
 /// Binary operators
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum BinaryOperator {
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub enum BinOp {
     Add,
     Subtract,
     Multiply,
@@ -141,8 +133,8 @@ pub enum BinaryOperator {
 }
 
 /// Unary operators
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum UnaryOperator {
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub enum UnOp {
     Negate,
     Not,
 }
