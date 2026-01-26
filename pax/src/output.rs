@@ -274,6 +274,16 @@ impl Outputs {
         let filename = format!("{}.{}", self.name, ext);
         self.create(PathBuf::from(filename))
     }
+
+    /// Get the full filesystem path for a relative path.
+    ///
+    /// Returns None if the destination is not a filesystem destination.
+    pub fn get_path(&self, relative_path: &Path) -> Option<PathBuf> {
+        match &self.dest {
+            OutputDestination::FileSystem(base_dir) => Some(base_dir.join(relative_path)),
+            _ => None,
+        }
+    }
 }
 
 pub struct OutputFile {

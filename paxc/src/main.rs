@@ -31,6 +31,10 @@ struct Args {
     /// Enable verbose output
     #[arg(short, long, default_value_t = false)]
     verbose: bool,
+
+    /// Path to the Pax runtime library (libpaxrt.a)
+    #[arg(long, required = true)]
+    runtime_lib: PathBuf,
 }
 
 struct OutputKindValueParser;
@@ -82,6 +86,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .collect::<Result<Vec<OutputKind>, _>>()?;
         builder.with_outputs(emits);
     };
+    builder.with_runtime_lib(args.runtime_lib);
     builder.enter(|mut s| {
         let root = s.sources().add_file(&args.input)?;
         pax::driver::compile(&mut s, root)

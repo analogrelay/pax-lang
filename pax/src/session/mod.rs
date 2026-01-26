@@ -14,6 +14,7 @@ pub struct SessionBuilder {
     package_name: PackageName,
     output_dir: PathBuf,
     enabled_output_kinds: Option<Vec<OutputKind>>,
+    runtime_lib: Option<PathBuf>,
 }
 
 impl SessionBuilder {
@@ -22,12 +23,18 @@ impl SessionBuilder {
             package_name,
             output_dir,
             enabled_output_kinds: None,
+            runtime_lib: None,
         }
     }
 
     /// Specifies the kinds of outputs to be generated during the session.
     pub fn with_outputs(&mut self, kinds: impl IntoIterator<Item = OutputKind>) {
         self.enabled_output_kinds = Some(kinds.into_iter().collect());
+    }
+
+    /// Specifies the path to the runtime library.
+    pub fn with_runtime_lib(&mut self, runtime_lib: PathBuf) {
+        self.runtime_lib = Some(runtime_lib);
     }
 
     /// Creates a new [`Session`], builds a [`Context`] for it and runs the given closure within that context.
@@ -46,6 +53,7 @@ impl SessionBuilder {
                     .into_iter(),
                 OutputDestination::FileSystem(self.output_dir),
             ),
+            runtime_lib: self.runtime_lib,
         };
         SessionContext::new(session.sources.clone()).enter(|_| f(session))
     }
@@ -56,6 +64,7 @@ pub struct Session {
     package_name: PackageName,
     sources: Arc<Sources>,
     outputs: Outputs,
+    runtime_lib: Option<PathBuf>,
 }
 
 impl Session {
@@ -85,6 +94,7 @@ impl Session {
                     .into_iter(),
                 dest,
             ),
+            runtime_lib: None,
         }
     }
 
@@ -106,5 +116,9 @@ impl Session {
 
     pub fn outputs(&self) -> &Outputs {
         &self.outputs
+    }
+
+    pub fn runtime_lib(&self) -> Option<&PathBuf> {
+        self.runtime_lib.as_ref()
     }
 }
