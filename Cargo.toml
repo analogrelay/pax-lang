@@ -2,7 +2,7 @@
 resolver = "2"
 members = [
     "pax", "pax-macros",
-    "paxc",
+    "paxc", "paxrt",
 ]
 
 [workspace.package]
@@ -11,3 +11,23 @@ edition = "2024"
 authors = []
 license = "MIT"
 repository = "https://github.com/analogrelay/pax-lang" 
+
+[workspace.dependencies]
+cranelift-codegen = "0.128"
+cranelift-frontend = "0.128"
+cranelift-module = "0.128"
+cranelift-object = "0.128"
+target-lexicon = "0.13.4"
+serde = { version = "1.0", features = ["derive"] }
+scoped-tls = "1.0.1"
+parking_lot = "0.12.5"
+indexmap = "2.13.0"
+bumpalo = "3.19.1"
+tracing = "0.1.44"
+clap = { version = "4.5", features = ["derive"] }
+insta = { version = "1.46.1", features = ["glob", "ron"] }
+ron = "0.10.1"
+tracing-subscriber = { version = "0.3.22", features = ["env-filter", "fmt"] }
+
+pax = { path = "./pax" }
+pax-macros = { path = "./pax-macros" }

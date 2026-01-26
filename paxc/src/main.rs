@@ -1,24 +1,16 @@
-use clap::Parser;
-use pax::{PackageName, Session};
+use clap::{
+    Parser,
+    builder::{IntoResettable, PossibleValuesParser, ValueParser, ValueParserFactory},
+};
+use pax::{PackageName, Session, output::OutputKind};
 use ron::ser::PrettyConfig;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::{error::Error, fs};
+use std::{io::Write, str::FromStr};
 use tracing_subscriber::{
     EnvFilter,
     filter::{Directive, LevelFilter},
 };
-
-/// Output format for the compiler
-#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
-enum EmitFormat {
-    /// Emit compiled binary
-    Binary,
-    /// Emit abstract syntax tree
-    AST,
-    /// Emit PIX (Pax Intermediate eXpression)
-    PIX,
-}
 
 /// Pax Compiler (paxc)
 #[derive(Parser, Debug)]
@@ -33,20 +25,30 @@ struct Args {
     output_dir: Option<PathBuf>,
 
     /// Output format to emit
-    #[arg(long, default_value = "binary")]
-    emit: EmitFormat,
+    #[arg(long, value_parser = OutputKindValueParser)]
+    emit: Option<Vec<String>>,
 
     /// Enable verbose output
     #[arg(short, long, default_value_t = false)]
     verbose: bool,
 }
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let args = Args::parse();
-    Session::builder(PackageName::new("todo")).enter(|s| run(&s, args))
+struct OutputKindValueParser;
+
+impl Into<ValueParser> for OutputKindValueParser {
+    fn into(self) -> ValueParser {
+        ValueParser::new(PossibleValuesParser::new(
+            OutputKind::ALL.iter().map(|k| k.as_str()),
+        ))
+    }
 }
 
-fn run(s: &Session, args: Args) -> Result<(), Box<dyn Error>> {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let args = Args::parse();
+
+    println!("Pax Compiler (paxc)");
+    println!("Compiling: {}", args.input.display());
+
     if args.verbose {
         tracing_subscriber::fmt()
             .with_env_filter(
@@ -57,9 +59,6 @@ fn run(s: &Session, args: Args) -> Result<(), Box<dyn Error>> {
             .init();
     }
 
-    println!("Pax Compiler (paxc)");
-    println!("Compiling: {}", args.input.display());
-
     // Determine output directory
     let output_dir = args.output_dir.unwrap_or_else(|| {
         args.input
@@ -68,20 +67,24 @@ fn run(s: &Session, args: Args) -> Result<(), Box<dyn Error>> {
             .to_path_buf()
     });
 
-    let root = s.sources().add_file(&args.input)?;
-    let tokens = pax::tokens::tokenize_source(s, root);
-
-    match args.emit {
-        EmitFormat::AST => {
-            let ast = pax::parser::parse(s, tokens, root)?;
-            let ron_string = ron::ser::to_string_pretty(&ast, PrettyConfig::default())?;
-            let output_path = output_dir.join(format!("{}.ast.ron", s.sources().get(root).name));
-            let mut file = fs::File::create(&output_path)?;
-            file.write_all(ron_string.as_bytes())?;
-            println!("AST written to {}", output_path.display());
-        }
-        _ => panic!("Only AST output format is currently supported"),
-    }
-
+    let package_name = PackageName::new(
+        args.input
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .ok_or("invalid input file name")?,
+    );
+    let mut builder = Session::builder(package_name, output_dir);
+    // let root = s.sources().add_file(&args.input)?;
+    if let Some(emits) = &args.emit {
+        let emits = emits
+            .iter()
+            .map(|s| s.parse().map_err(|_| format!("invalid emit format '{s}'")))
+            .collect::<Result<Vec<OutputKind>, _>>()?;
+        builder.with_outputs(emits);
+    };
+    builder.enter(|mut s| {
+        let root = s.sources().add_file(&args.input)?;
+        pax::driver::compile(&mut s, root)
+    })?;
     Ok(())
 }

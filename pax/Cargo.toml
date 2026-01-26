@@ -8,15 +8,20 @@ repository.workspace = true
 description = "A modern, general purpose programming language"
 
 [dependencies]
-serde = { version = "1.0", features = ["derive"] }
-scoped-tls = "1.0.1"
-parking_lot = "0.12.5"
-indexmap = "2.13.0"
-bumpalo = "3.19.1"
-pax-macros = { path = "../pax-macros" }
-tracing = "0.1.44"
+serde.workspace = true
+scoped-tls.workspace = true
+parking_lot.workspace = true
+indexmap.workspace = true
+bumpalo.workspace = true
+pax-macros.workspace = true
+tracing.workspace = true
+cranelift-codegen.workspace = true
+cranelift-frontend.workspace = true
+cranelift-module.workspace = true
+cranelift-object.workspace = true
+target-lexicon.workspace = true
+ron.workspace = true
 
 [dev-dependencies]
-insta = { version = "1.46.1", features = ["glob", "ron"] }
-ron = "0.10.1"
-tracing-subscriber = { version = "0.3.22", features = ["env-filter", "fmt"] }
+insta.workspace = true
+tracing-subscriber.workspace = true

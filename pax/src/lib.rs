@@ -3,9 +3,12 @@
 //! This crate provides the core functionality for the Pax language.
 
 mod ast;
+pub mod codegen;
+pub mod driver;
 mod error;
 mod interner;
 mod monovec;
+pub mod output;
 mod package;
 pub mod parser;
 mod session;

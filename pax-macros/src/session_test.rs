@@ -68,7 +68,7 @@ pub fn session_test_impl(_attr: TokenStream, item: TokenStream) -> TokenStream {
     let output = quote! {
         #[test]
         #vis fn #fn_name() {
-            let session = Session::for_testing();
+            let session = Session::for_testing(None);
             session.start(|#param_name| #body)
         }
     };

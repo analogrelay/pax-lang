@@ -64,7 +64,7 @@ impl Sources {
 
         let content = std::fs::read_to_string(path.to_str().unwrap()).wrap(
             ErrorKind::Io,
-            Some(format!("error reading source file: {}", path.display())),
+            format!("error reading source file: {}", path.display()),
         )?;
 
         Ok(self.add_source(name, content))

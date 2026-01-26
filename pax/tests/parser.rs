@@ -18,7 +18,7 @@ fn run_parser_test(path: &std::path::Path) {
     let source_code = std::fs::read_to_string(path).expect("Failed to read test file");
     let file_stem = path.file_stem().unwrap().to_str().unwrap().to_string();
 
-    let session = Session::for_testing();
+    let session = Session::for_testing(None);
     session.start(|session| {
         let sources = session.sources();
         let source_id = sources.add_source(file_stem.clone(), source_code);

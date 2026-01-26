@@ -1,6 +1,10 @@
-use std::sync::Arc;
+use std::{path::PathBuf, sync::Arc};
 
-use crate::{Sources, package::PackageName};
+use crate::{
+    Sources,
+    output::{OutputCollector, OutputDestination, OutputKind, Outputs},
+    package::PackageName,
+};
 
 mod context;
 
@@ -8,11 +12,22 @@ pub use context::SessionContext;
 
 pub struct SessionBuilder {
     package_name: PackageName,
+    output_dir: PathBuf,
+    enabled_output_kinds: Option<Vec<OutputKind>>,
 }
 
 impl SessionBuilder {
-    pub fn new(package_name: PackageName) -> Self {
-        Self { package_name }
+    pub fn new(package_name: PackageName, output_dir: PathBuf) -> Self {
+        Self {
+            package_name,
+            output_dir,
+            enabled_output_kinds: None,
+        }
+    }
+
+    /// Specifies the kinds of outputs to be generated during the session.
+    pub fn with_outputs(&mut self, kinds: impl IntoIterator<Item = OutputKind>) {
+        self.enabled_output_kinds = Some(kinds.into_iter().collect());
     }
 
     /// Creates a new [`Session`], builds a [`Context`] for it and runs the given closure within that context.
@@ -20,9 +35,17 @@ impl SessionBuilder {
     where
         F: FnOnce(Session) -> R,
     {
+        let output_name = self.package_name.as_str().to_string();
         let session = Session {
             package_name: self.package_name,
             sources: Arc::new(Sources::new()),
+            outputs: Outputs::new(
+                output_name,
+                self.enabled_output_kinds
+                    .unwrap_or_else(|| OutputKind::DEFAULT_KINDS.iter().copied().collect())
+                    .into_iter(),
+                OutputDestination::FileSystem(self.output_dir),
+            ),
         };
         SessionContext::new(session.sources.clone()).enter(|_| f(session))
     }
@@ -32,20 +55,36 @@ impl SessionBuilder {
 pub struct Session {
     package_name: PackageName,
     sources: Arc<Sources>,
+    outputs: Outputs,
 }
 
 impl Session {
-    pub fn builder(package_name: PackageName) -> SessionBuilder {
-        SessionBuilder::new(package_name)
+    pub fn builder(
+        package_name: impl Into<PackageName>,
+        output_dir: impl Into<PathBuf>,
+    ) -> SessionBuilder {
+        SessionBuilder::new(package_name.into(), output_dir.into())
     }
 
     /// Creates a new [`Session`] for testing purposes with default values.
     ///
     /// This session uses the package name `__test_package` and an empty set of sources.
-    pub fn for_testing() -> Self {
+    pub fn for_testing(enabled_output_kinds: Option<Vec<OutputKind>>) -> Self {
+        let dest = if enabled_output_kinds.is_some() {
+            OutputDestination::Collector(Arc::new(OutputCollector::new()))
+        } else {
+            OutputDestination::None
+        };
         Self {
             package_name: PackageName::new("__test_package"),
             sources: Arc::new(Sources::new()),
+            outputs: Outputs::new(
+                "__test_package".to_string(),
+                enabled_output_kinds
+                    .unwrap_or_else(|| OutputKind::DEFAULT_KINDS.iter().copied().collect())
+                    .into_iter(),
+                dest,
+            ),
         }
     }
 
@@ -63,5 +102,9 @@ impl Session {
 
     pub fn package_name(&self) -> &PackageName {
         &self.package_name
+    }
+
+    pub fn outputs(&self) -> &Outputs {
+        &self.outputs
     }
 }

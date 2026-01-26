@@ -4,12 +4,14 @@ use std::borrow::Cow;
 pub enum ErrorKind {
     /// An I/O error occurred
     Io,
-
     /// There was an error with one of the input files
     Input,
-
     /// A parsing error occurred
     Parser,
+    /// A code generation error occurred
+    Codegen,
+    /// A serialization error occurred
+    Serialization,
 }
 
 impl std::fmt::Display for ErrorKind {
@@ -18,6 +20,8 @@ impl std::fmt::Display for ErrorKind {
             ErrorKind::Io => write!(f, "i/o error"),
             ErrorKind::Input => write!(f, "input error"),
             ErrorKind::Parser => write!(f, "parse error"),
+            ErrorKind::Codegen => write!(f, "code generation error"),
+            ErrorKind::Serialization => write!(f, "serialization error"),
         }
     }
 }
@@ -109,7 +113,7 @@ pub type Result<T> = std::result::Result<T, Error>;
 
 pub trait ResultExt<T> {
     fn with_kind(self, kind: ErrorKind) -> Result<T>;
-    fn wrap(self, kind: ErrorKind, detail: Option<impl Into<Cow<'static, str>>>) -> Result<T>;
+    fn wrap(self, kind: ErrorKind, detail: impl Into<Cow<'static, str>>) -> Result<T>;
 }
 
 impl<T, E: std::error::Error + Send + Sync + 'static> ResultExt<T> for std::result::Result<T, E> {
@@ -117,13 +121,35 @@ impl<T, E: std::error::Error + Send + Sync + 'static> ResultExt<T> for std::resu
         self.map_err(|e| kind.with_cause(e))
     }
 
-    fn wrap(self, kind: ErrorKind, detail: Option<impl Into<Cow<'static, str>>>) -> Result<T> {
-        self.map_err(|e| {
-            let mut error = kind.with_cause(e);
-            if let Some(d) = detail {
-                error = error.with_detail(d);
+    fn wrap(self, kind: ErrorKind, detail: impl Into<Cow<'static, str>>) -> Result<T> {
+        self.map_err(|e| kind.with_cause(e).with_detail(detail.into()))
+    }
+}
+
+pub trait OptionExt<T> {
+    fn ok_or_wrap(self, kind: ErrorKind, detail: Option<impl Into<Cow<'static, str>>>)
+    -> Result<T>;
+}
+
+impl<T> OptionExt<T> for Option<T> {
+    fn ok_or_wrap(
+        self,
+        kind: ErrorKind,
+        detail: Option<impl Into<Cow<'static, str>>>,
+    ) -> Result<T> {
+        match self {
+            Some(value) => Ok(value),
+            None => {
+                let mut error = Error {
+                    kind,
+                    cause: None,
+                    detail: None,
+                };
+                if let Some(d) = detail {
+                    error = error.with_detail(d);
+                }
+                Err(error)
             }
-            error
-        })
+        }
     }
 }

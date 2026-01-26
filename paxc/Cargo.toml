@@ -6,7 +6,7 @@ edition = "2024"
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [dependencies]
-pax = { path = "../pax" }
-clap = { version = "4.5", features = ["derive"] }
-ron = "0.8"
-tracing-subscriber = { version = "0.3.22", features = ["env-filter", "fmt"] }
+pax.workspace = true
+clap.workspace = true
+ron.workspace = true
+tracing-subscriber.workspace = true
