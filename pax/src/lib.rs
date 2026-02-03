@@ -11,6 +11,7 @@ mod monovec;
 pub mod output;
 mod package;
 pub mod parser;
+mod pix;
 mod session;
 pub mod sources;
 mod symbols;

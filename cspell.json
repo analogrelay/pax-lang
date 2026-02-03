@@ -9,6 +9,7 @@
         "codegen",
         "Conv",
         "cranelift",
+        "Dedenter",
         "indexmap",
         "insta",
         "Interner",
@@ -16,6 +17,7 @@
         "paxc",
         "paxrt",
         "Peekable",
+        "refr",
         "rparen",
         "testdata",
         "uncategorized"
