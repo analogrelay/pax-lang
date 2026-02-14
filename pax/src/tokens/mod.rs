@@ -1,6 +1,6 @@
 use crate::{
-    Session, Symbol,
     sources::{SourceId, Span},
+    Session, Symbol,
 };
 
 mod cursor;

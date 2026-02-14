@@ -1,9 +1,9 @@
 use tracing::trace;
 
 use crate::{
-    ErrorKind,
     sources::{Loc, SourceId, Span},
     tokens::{Token, TokenKind},
+    ErrorKind,
 };
 
 pub struct TokenCursor {

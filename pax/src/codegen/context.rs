@@ -1,16 +1,16 @@
 use crate::{
-    ErrorKind, Result, Session, Symbol,
     ast::{BlockStmt, CallExpr, Expr, FunDef, Item, Lit, Mod, Stmt},
     codegen::writer::CommentWriter,
     error::ResultExt,
     output::{OutputKind, OutputWriter},
+    ErrorKind, Result, Session, Symbol,
 };
 use cranelift_codegen::{
-    Context as ClifContext,
-    ir::{AbiParam, Function, InstBuilder, Signature, UserFuncName, types},
+    ir::{types, AbiParam, Function, InstBuilder, Signature, UserFuncName},
     isa::CallConv,
     settings::{self, Configurable},
     write::decorate_function,
+    Context as ClifContext,
 };
 use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
 use cranelift_module::{DataDescription, DataId, FuncId, Linkage, Module};
@@ -361,7 +361,7 @@ fn compile_builtin_call(
             if !builtins.contains_key(&builtin_name) {
                 let mut sig = Signature::new(CallConv::AppleAarch64);
                 sig.params.push(AbiParam::new(types::I64)); // const char* parameter
-                // void return (no return values)
+                                                            // void return (no return values)
 
                 let func_id = module
                     .declare_function("__paxrt_println", Linkage::Import, &sig)

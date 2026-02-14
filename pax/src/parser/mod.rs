@@ -1,11 +1,11 @@
 use tracing::instrument;
 
 use crate::{
-    ErrorKind, Result, Session, Symbol,
     ast::*,
-    sources::SourceId,
+    sources::{SourceId, Span},
     symbols::kw,
     tokens::{Token, TokenCursor, TokenKind},
+    ErrorKind, Result, Session, Symbol,
 };
 
 pub fn parse(session: &Session, tokens: Vec<Token>, source_id: SourceId) -> Result<Mod> {
@@ -39,10 +39,15 @@ impl<'a> Parser<'a> {
             items.push(self.parse_item()?);
         }
 
-        Ok(Mod {
-            items,
-            span: (start..=self.tokens.previous().span).into(),
-        })
+        // For empty modules (no items parsed), previous() is BOF which is
+        // before start (EOF), so use start directly as a zero-length span.
+        let span = if items.is_empty() {
+            Span::new(start.start, 0)
+        } else {
+            (start..=self.tokens.previous().span).into()
+        };
+
+        Ok(Mod { items, span })
     }
 
     /// Parse a top-level item

@@ -1,0 +1,12 @@
+---
+source: pax/tests/pix.rs
+expression: formatted
+input_file: pax/tests/testdata/pix/single_fn_empty.pax
+---
+%3 = decl.struct({
+  empty: %2 = block.inline({
+    %0 = func(body={
+    }) at 1:1
+    %1 = break.inline(%2, %0) at 1:1
+  }) at 1:1
+}) at 1:1

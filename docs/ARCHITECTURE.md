@@ -15,11 +15,9 @@ Source Code (.pax)
     ↓
 [Parser] → Abstract Syntax Tree (AST)
     ↓
-[Type Checker] → Typed AST
+[PIX Generator] → PIX (Pax Intermediate eXpression) — untyped
     ↓
-[PIX Generator] → PIX (Pax Intermediate eXpression)
-    ↓
-[Comptime Interpreter] → Evaluated PIX (ePIX)
+[Semantic Analysis] → Type resolution, symbol resolution, comptime evaluation
     ↓
 [Cranelift Codegen] → Machine Code / Object Files
     ↓
@@ -30,13 +28,13 @@ Source Code (.pax)
 
 As of now, the compiler implements:
 
-- ✅ **Tokenizer**: Lexical analysis complete
-- ✅ **Parser**: Basic expression and function parsing
-- ✅ **AST**: Core AST node definitions
-- 🚧 **Type System**: In development
-- 🚧 **PIX IR**: Design phase (previous implementation removed during rewrite)
-- ❌ **Comptime Interpreter**: Not yet implemented
-- ❌ **Cranelift Backend**: Not yet implemented
+- **Tokenizer**: Lexical analysis complete
+- **Parser**: Basic expression and function parsing
+- **AST**: Core AST node definitions
+- **PIX IR**: Untyped intermediate representation, lowering from AST, text formatter
+- **Semantic Analysis**: Not yet implemented (type resolution, symbol resolution)
+- **Comptime Interpreter**: Not yet implemented
+- **Cranelift Backend**: Scaffolded, basic string-only codegen
 
 ## Compilation Phases
 
@@ -104,59 +102,66 @@ primary      → NUMBER | STRING | IDENTIFIER | '(' expression ')'
 - Immutable AST (no mutation after parsing)
 - Serialize with `serde` for debugging and golden tests
 
-### Phase 3: Semantic Analysis (Type Checking)
+### Phase 3: PIX Generation
 
-**Module**: `pax/src/context.rs`, `pax/src/symbols.rs` (in development)
+**Module**: `pax/src/pix/`
 
-Semantic analysis includes:
-
-1. **Symbol Resolution**
-   - Build symbol tables for scopes
-   - Resolve identifiers to definitions
-   - Detect undefined variables and duplicate definitions
-
-2. **Type Checking**
-   - Infer types for expressions
-   - Check type compatibility for operations
-   - Validate function signatures and calls
-
-3. **Lifetime Analysis** (future)
-   - Track ownership and borrows
-   - Validate lifetime constraints
-   - Ensure memory safety
-
-**Key Components**:
-
-- `Context`: Compilation context with scopes and symbols
-- `SymbolTable`: Maps names to definitions
-- `TypeChecker`: Validates and annotates AST with types
-
-### Phase 4: PIX Generation
-
-**Module**: `pax/src/pix/` (to be reimplemented)
-
-PIX (Pax Intermediate eXpression) is the mid-level intermediate representation. PIX serves several purposes:
-
-1. **High-level optimizations**: Before lowering to machine-level IR
-2. **Comptime execution**: Interpreted by the comptime evaluator
-3. **Platform-independent representation**: Before backend-specific code generation
+PIX (Pax Intermediate eXpression) is the mid-level intermediate representation generated directly from the AST. PIX is **untyped** — it preserves the structure of the source code without type information, deferring type resolution and symbol resolution to a later semantic analysis phase.
 
 **PIX Characteristics**:
 
-- Typed (after type checking)
-- Control flow in explicit form (no complex expressions)
-- Memory operations explicit
-- Higher-level than LLVM IR or Cranelift IR
-- Can be interpreted for comptime evaluation
+- Untyped flat instruction stream (not SSA, not a graph)
+- Instructions stored in a `MonoVec<Inst>` and referenced by `Id<Inst>`
+- Sub-sequences represented as `InstRange` (half-open range of instruction indexes)
+- Predefined constants (`Ref` enum) for built-in types and values avoid extra instructions
+- Namespace-level declaration names tracked separately via `IndexMap<Id<Inst>, Symbol>`
+- Topological ordering: sub-expressions emitted before containing expressions
 
-**Planned PIX Features**:
+**Key Types**:
 
-- Static Single Assignment (SSA) form for optimization
-- Control flow graph representation
-- Explicit data flow for analysis
-- Type annotations on all operations
+- `PixStream`: Append-only instruction stream with namespace labels
+- `Inst`: Enum with 19 instruction variants (literals, arithmetic, comparisons, blocks, functions, calls, declarations, debug, errors)
+- `Ref`: Reference to an instruction result or a predefined constant (types like `@ty.u32`, values like `@val.true`)
+- `InstRange`: Contiguous range of instructions for block bodies, argument lists
+- `PixGen`: AST-to-PIX lowerer with scope chain tracking
 
-The previous PIX implementation was removed during a rewrite and will be redesigned based on lessons learned.
+**Lowering Process** (`PixGen`):
+
+1. Push a namespace scope for the module
+2. Emit instructions for each top-level item (functions)
+3. For functions: emit `BlockInline` wrapper, lower body, emit `Func`, `BreakInline`, register name in namespace
+4. For expressions: recursive descent emitting instructions in topological order
+5. Wrap everything in a root `DeclStruct` representing the module
+
+**Text Format** (`PixFmt`):
+
+The PIX text format is a human-readable representation for debugging and snapshot testing:
+
+- `%N` for instruction references
+- Dotted tag names (`lit.int`, `decl.struct`, `block.inline`, etc.)
+- `@ty.*` / `@val.*` for predefined constants
+- 2-space indentation for block hierarchy
+- `at LINE:COL` source location annotations
+- Namespace labels (`name: %N = ...`)
+
+**Scope Chain**:
+
+`PixGen` maintains a `Vec<ScopeFrame>` tracking lexical context:
+
+- `ScopeFrame::Namespace`: Module-level scope with `IndexMap<Symbol, Id<Inst>>` for declaration names
+- `ScopeFrame::Block`: Function/block scope (no bindings yet — local variables will be added in future)
+
+### Phase 4: Semantic Analysis
+
+**Module**: (not yet implemented)
+
+Semantic analysis operates on the PIX stream to perform:
+
+1. **Symbol Resolution**: Resolve `DeclVal` instructions to their declarations
+2. **Type Inference & Checking**: Infer and validate types for all instructions
+3. **Comptime Evaluation**: Interpret comptime-eligible code at compile time
+
+This phase will annotate or transform the PIX stream with type information and resolved references.
 
 ### Phase 5: Comptime Interpretation
 
@@ -333,7 +338,9 @@ For example, `tests/parser/` contains:
 - `hello_world.pax`: Source file
 - `hello_world.ron`: Expected AST serialized as RON
 
-Tests parse the `.pax` file and compare against `.ron` baseline. Update baselines with:
+PIX snapshot tests in `tests/pix.rs` use `insta::glob!` to discover `testdata/pix/*.pax` files, generate PIX and format it via `PixFmt`, then compare with `assert_snapshot!`.
+
+Tests parse the `.pax` file and compare against baselines. Update baselines with:
 
 ```bash
 PAX_UPDATE_BASELINES=1 cargo test

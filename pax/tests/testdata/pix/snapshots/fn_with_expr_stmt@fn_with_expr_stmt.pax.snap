@@ -1,0 +1,16 @@
+---
+source: pax/tests/pix.rs
+expression: formatted
+input_file: pax/tests/testdata/pix/fn_with_expr_stmt.pax
+---
+%7 = decl.struct({
+  greet: %6 = block.inline({
+    %4 = func(body={
+      %0 = dbg.stmt at 2:27
+      %1 = decl.val("println") at 2:5
+      %2 = lit.str("Hello, World") at 2:13
+      %3 = call(%1, [%2]) at 2:5
+    }) at 1:1
+    %5 = break.inline(%6, %4) at 1:1
+  }) at 1:1
+}) at 1:1

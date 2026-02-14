@@ -1,7 +1,7 @@
 use crate::{
-    Session, Symbol,
     sources::{Loc, SourceId, Span},
-    tokens::{Token, TokenKind, text::TextCursor},
+    tokens::{text::TextCursor, Token, TokenKind},
+    Session, Symbol,
 };
 
 /// A tokenizer that converts source text into a sequence of tokens
@@ -206,7 +206,7 @@ impl<'a> Tokenizer<'a> {
 
 #[cfg(test)]
 mod tests {
-    use crate::{Session, Symbol, symbols::kw};
+    use crate::{symbols::kw, Session, Symbol};
     use pax_macros::session_test;
 
     use super::*;

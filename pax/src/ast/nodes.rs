@@ -1,6 +1,6 @@
 use serde::Serialize;
 
-use crate::{Symbol, sources::Span};
+use crate::{sources::Span, Symbol};
 
 /// Represents a complete module, which is a sequence of function definitions
 #[derive(Debug, Serialize, PartialEq)]

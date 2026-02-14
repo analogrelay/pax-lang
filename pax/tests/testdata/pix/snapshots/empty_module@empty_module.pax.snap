@@ -1,0 +1,7 @@
+---
+source: pax/tests/pix.rs
+expression: formatted
+input_file: pax/tests/testdata/pix/empty_module.pax
+---
+%0 = decl.struct({
+}) at 2:1

@@ -128,7 +128,7 @@ impl<T, E: std::error::Error + Send + Sync + 'static> ResultExt<T> for std::resu
 
 pub trait OptionExt<T> {
     fn ok_or_wrap(self, kind: ErrorKind, detail: Option<impl Into<Cow<'static, str>>>)
-    -> Result<T>;
+        -> Result<T>;
 }
 
 impl<T> OptionExt<T> for Option<T> {

@@ -4,9 +4,9 @@ use std::sync::Arc;
 use parking_lot::RwLock;
 
 use crate::{
-    ErrorKind,
     error::ResultExt,
     monovec::{Id, MonoVec},
+    ErrorKind,
 };
 
 mod loc;

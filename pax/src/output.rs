@@ -9,9 +9,9 @@ use std::{
 use parking_lot::{Mutex, RwLock};
 
 use crate::{
-    ErrorKind,
     error::{OptionExt, ResultExt},
     monovec::{Id, MonoVec},
+    ErrorKind,
 };
 
 pub type OutputFileId = Id<OutputFile>;
@@ -50,6 +50,7 @@ macro_rules! output_kinds {
 
 output_kinds! {
     AST => "ast",
+    PIX => "pix",
     CRANELIFT_IR => "clif",
     LINKED => "linked",
 }

@@ -1,9 +1,9 @@
 use std::{path::PathBuf, sync::Arc};
 
 use crate::{
-    Sources,
     output::{OutputCollector, OutputDestination, OutputKind, Outputs},
     package::PackageName,
+    Sources,
 };
 
 mod context;

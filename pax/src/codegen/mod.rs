@@ -1,15 +1,15 @@
 //! Code generation using Cranelift
 
 mod context;
-mod writer;
 mod link;
+mod writer;
 
 pub use link::link_executable;
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use crate::{Result, Session, ast::Mod, error::ResultExt, output::OutputKind};
+use crate::{ast::Mod, error::ResultExt, output::OutputKind, Result, Session};
 use context::CodegenContext;
 
 /// Compile a Pax module to Cranelift IR

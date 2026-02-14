@@ -2,7 +2,7 @@ use std::{collections::HashMap, fmt::Write};
 
 use cranelift_codegen::{
     entity::SecondaryMap,
-    ir::{Block, Function, Inst, Value, entities::AnyEntity},
+    ir::{entities::AnyEntity, Block, Function, Inst, Value},
     write::{FuncWriter, PlainWriter},
 };
 

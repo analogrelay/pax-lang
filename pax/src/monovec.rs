@@ -5,7 +5,7 @@ use std::{
     sync::atomic::{AtomicU32, Ordering},
 };
 
-use serde::{Deserialize, Serialize, ser::SerializeTupleStruct};
+use serde::{ser::SerializeTupleStruct, Deserialize, Serialize};
 
 /// An append-only vec with stable indices
 pub struct MonoVec<T> {
@@ -28,6 +28,16 @@ impl<T> MonoVec<T> {
     /// Gets a reference to the value at the given index.
     pub fn get(&self, id: Id<T>) -> Option<&T> {
         self.data.get(id.index())
+    }
+
+    /// Returns the number of elements in the `MonoVec`.
+    pub fn len(&self) -> usize {
+        self.data.len()
+    }
+
+    /// Returns an iterator over the elements and their `Id`s.
+    pub fn iter(&self) -> impl Iterator<Item = (Id<T>, &T)> {
+        self.data.iter().enumerate().map(|(i, v)| (Id::new(i), v))
     }
 }
 
@@ -81,7 +91,7 @@ impl<T> std::fmt::Debug for Id<T> {
 
 impl<T> Id<T> {
     /// Creates a new `Id` from the given index.
-    fn new(index: usize) -> Self {
+    pub fn new(index: usize) -> Self {
         if index > u32::MAX as usize - 1 {
             // We accept usize as a convenience, but we need to ensure it fits in u32
             panic!("Id index overflow");
