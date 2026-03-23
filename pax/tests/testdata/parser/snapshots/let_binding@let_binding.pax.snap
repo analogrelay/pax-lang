@@ -1,0 +1,69 @@
+---
+source: pax/tests/parser.rs
+expression: ast
+input_file: pax/tests/testdata/parser/let_binding.pax
+---
+Mod(
+  items: [
+    Fun(FunDef(
+      name: "main",
+      params: [],
+      ret_ty: None,
+      body: BlockStmt(
+        statements: [
+          Let(LetStmt(
+            name: "x",
+            ty: Primitive(PrimitiveType(
+              kind: U64,
+              span: Span(
+                start: Loc(
+                  source: Id(1),
+                  offset: 24,
+                ),
+                len: 3,
+              ),
+            )),
+            init: Lit(LitExpr(
+              value: Int(42),
+              span: Span(
+                start: Loc(
+                  source: Id(1),
+                  offset: 30,
+                ),
+                len: 2,
+              ),
+            )),
+            span: Span(
+              start: Loc(
+                source: Id(1),
+                offset: 17,
+              ),
+              len: 16,
+            ),
+          )),
+        ],
+        span: Span(
+          start: Loc(
+            source: Id(1),
+            offset: 9,
+          ),
+          len: 26,
+        ),
+      ),
+      span: Span(
+        start: Loc(
+          source: Id(1),
+          offset: 0,
+        ),
+        len: 35,
+      ),
+    )),
+  ],
+  span: Span(
+    start: Loc(
+      source: Id(1),
+      offset: 0,
+    ),
+    len: 35,
+  ),
+)

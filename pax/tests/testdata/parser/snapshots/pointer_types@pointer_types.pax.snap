@@ -1,0 +1,91 @@
+---
+source: pax/tests/parser.rs
+expression: ast
+input_file: pax/tests/testdata/parser/pointer_types.pax
+---
+Mod(
+  items: [
+    Fun(FunDef(
+      name: "process",
+      params: [
+        Param(
+          name: "data",
+          ty: Ptr(Primitive(PrimitiveType(
+            kind: U8,
+            span: Span(
+              start: Loc(
+                source: Id(1),
+                offset: 19,
+              ),
+              len: 2,
+            ),
+          )), Span(
+            start: Loc(
+              source: Id(1),
+              offset: 18,
+            ),
+            len: 3,
+          )),
+          span: Span(
+            start: Loc(
+              source: Id(1),
+              offset: 12,
+            ),
+            len: 9,
+          ),
+        ),
+        Param(
+          name: "out",
+          ty: PtrMut(Primitive(PrimitiveType(
+            kind: I32,
+            span: Span(
+              start: Loc(
+                source: Id(1),
+                offset: 33,
+              ),
+              len: 3,
+            ),
+          )), Span(
+            start: Loc(
+              source: Id(1),
+              offset: 28,
+            ),
+            len: 8,
+          )),
+          span: Span(
+            start: Loc(
+              source: Id(1),
+              offset: 23,
+            ),
+            len: 13,
+          ),
+        ),
+      ],
+      ret_ty: None,
+      body: BlockStmt(
+        statements: [],
+        span: Span(
+          start: Loc(
+            source: Id(1),
+            offset: 36,
+          ),
+          len: 5,
+        ),
+      ),
+      span: Span(
+        start: Loc(
+          source: Id(1),
+          offset: 0,
+        ),
+        len: 41,
+      ),
+    )),
+  ],
+  span: Span(
+    start: Loc(
+      source: Id(1),
+      offset: 0,
+    ),
+    len: 41,
+  ),
+)

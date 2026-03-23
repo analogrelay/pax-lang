@@ -1,0 +1,79 @@
+---
+source: pax/tests/parser.rs
+expression: ast
+input_file: pax/tests/testdata/parser/typed_params.pax
+---
+Mod(
+  items: [
+    Fun(FunDef(
+      name: "add",
+      params: [
+        Param(
+          name: "a",
+          ty: Primitive(PrimitiveType(
+            kind: I32,
+            span: Span(
+              start: Loc(
+                source: Id(1),
+                offset: 11,
+              ),
+              len: 3,
+            ),
+          )),
+          span: Span(
+            start: Loc(
+              source: Id(1),
+              offset: 8,
+            ),
+            len: 6,
+          ),
+        ),
+        Param(
+          name: "b",
+          ty: Primitive(PrimitiveType(
+            kind: I32,
+            span: Span(
+              start: Loc(
+                source: Id(1),
+                offset: 19,
+              ),
+              len: 3,
+            ),
+          )),
+          span: Span(
+            start: Loc(
+              source: Id(1),
+              offset: 16,
+            ),
+            len: 6,
+          ),
+        ),
+      ],
+      ret_ty: None,
+      body: BlockStmt(
+        statements: [],
+        span: Span(
+          start: Loc(
+            source: Id(1),
+            offset: 22,
+          ),
+          len: 5,
+        ),
+      ),
+      span: Span(
+        start: Loc(
+          source: Id(1),
+          offset: 0,
+        ),
+        len: 27,
+      ),
+    )),
+  ],
+  span: Span(
+    start: Loc(
+      source: Id(1),
+      offset: 0,
+    ),
+    len: 27,
+  ),
+)

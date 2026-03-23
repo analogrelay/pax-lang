@@ -75,6 +75,19 @@ impl TokenCursor {
         self.current().kind == kind
     }
 
+    /// Check if the current token is any identifier (regardless of symbol value)
+    pub fn check_identifier(&self) -> bool {
+        matches!(self.current().kind, TokenKind::Identifier(_))
+    }
+
+    /// Get the symbol of the current token if it's an identifier
+    pub fn identifier_symbol(&self) -> Option<crate::Symbol> {
+        match self.current().kind {
+            TokenKind::Identifier(sym) => Some(sym),
+            _ => None,
+        }
+    }
+
     /// Check if we're at the end of the input
     pub fn eof(&self) -> bool {
         matches!(self.current().kind, TokenKind::Eof)

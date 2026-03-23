@@ -11,9 +11,10 @@ use crate::{
     error::ResultExt,
     output::OutputKind,
     pix::{PixFmt, PixGen},
+    pixe::{PixEval, PixeFmt},
     sources::SourceId,
     tokens::{self, TokenCursor},
-    ErrorKind, Session,
+    ErrorKind, Session, Symbol,
 };
 
 pub fn compile(session: &mut Session, root: SourceId) -> crate::Result<()> {
@@ -51,6 +52,25 @@ pub fn compile(session: &mut Session, root: SourceId) -> crate::Result<()> {
             }
         }
         return Err(ErrorKind::Input.with_detail("PIX stream contains errors"));
+    }
+
+    // Evaluate PIX to PIXe
+    let roots = vec![Symbol::intern("main")];
+    let eval = PixEval::new(&pix_stream, roots);
+    let pixe_module = eval.evaluate().map_err(|errors| {
+        for err in &errors {
+            tracing::error!("PIXe evaluation error: {}", err);
+        }
+        ErrorKind::Input.with_detail("PIXe evaluation failed")
+    })?;
+
+    // Output PIXe if requested
+    if session.outputs().enabled(OutputKind::PIXE) {
+        let formatted = PixeFmt::new(&pixe_module, session.sources()).format();
+        let mut output = session.outputs().create_with_extension("pixe")?;
+        output
+            .write_all(formatted.as_bytes())
+            .wrap(ErrorKind::Serialization, "failed to write PIXe output")?;
     }
 
     codegen::compile(session, &ast)?;

@@ -1,0 +1,13 @@
+---
+source: pax/tests/pixe.rs
+expression: formatted
+input_file: pax/tests/testdata/pixe/main_with_let.pax
+---
+export fun main[@0]() -> void:
+  %0:i32 = const 42 at 2:18
+  %1:i32 = move %0 at 2:5
+  %2:i64 = const 1 at 3:22
+  %3:i64 = const 2 at 3:18
+  %4:i64 = move %3 at 3:5
+  drop %4 at 1:1
+  drop %1 at 1:1

@@ -1,0 +1,2 @@
+fun process(data: *u8, out: *mut i32) {
+}

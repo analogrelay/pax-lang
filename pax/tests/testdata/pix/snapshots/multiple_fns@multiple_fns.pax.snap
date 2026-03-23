@@ -5,7 +5,7 @@ input_file: pax/tests/testdata/pix/multiple_fns.pax
 ---
 %14 = decl.struct({
   foo: %6 = block.inline({
-    %4 = func(body={
+    %4 = func(ret=@ty.void, body={
       %0 = dbg.stmt at 2:10
       %1 = decl.val("a") at 2:5
       %2 = lit.str("x") at 2:7
@@ -14,7 +14,7 @@ input_file: pax/tests/testdata/pix/multiple_fns.pax
     %5 = break.inline(%6, %4) at 1:1
   }) at 1:1
   bar: %13 = block.inline({
-    %11 = func(body={
+    %11 = func(ret=@ty.void, body={
       %7 = dbg.stmt at 6:10
       %8 = decl.val("b") at 6:5
       %9 = lit.str("y") at 6:7

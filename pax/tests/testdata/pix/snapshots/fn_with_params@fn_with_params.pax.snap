@@ -1,0 +1,18 @@
+---
+source: pax/tests/pix.rs
+expression: formatted
+input_file: pax/tests/testdata/pix/fn_with_params.pax
+---
+%9 = decl.struct({
+  add: %8 = block.inline({
+    %6 = func(ret=@ty.i32, body={
+      %0 = param("a", @ty.i32) at 1:9
+      %1 = param("b", @ty.i32) at 1:17
+      %2 = dbg.stmt at 2:9
+      %3 = copy(%0) at 2:5
+      %4 = copy(%1) at 2:9
+      %5 = add(%3, %4) at 2:5
+    }) at 1:1
+    %7 = break.inline(%8, %6) at 1:1
+  }) at 1:1
+}) at 1:1

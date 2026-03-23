@@ -193,10 +193,18 @@ impl<'a> PixFmt<'a> {
                 )
                 .unwrap();
             }
-            Inst::Func { body, span } => {
+            Inst::Func { body, ret_ty, span } => {
                 let loc = self.resolve_loc(*span);
                 let body = *body;
-                writeln!(self.output, "{prefix}{label}%{} = func(body={{", id.index()).unwrap();
+                let ret_ty = *ret_ty;
+                write!(
+                    self.output,
+                    "{prefix}{label}%{} = func(ret={}, body={{",
+                    id.index(),
+                    self.fmt_ref(&ret_ty)
+                )
+                .unwrap();
+                writeln!(self.output).unwrap();
                 self.fmt_body(body, indent + 1);
                 writeln!(self.output, "{prefix}}}) at {loc}").unwrap();
             }
@@ -213,6 +221,69 @@ impl<'a> PixFmt<'a> {
                 .unwrap();
                 self.fmt_args(args);
                 writeln!(self.output, "]) at {loc}").unwrap();
+            }
+            Inst::Param { name, ty, span } => {
+                let loc = self.resolve_loc(*span);
+                writeln!(
+                    self.output,
+                    "{prefix}{label}%{} = param(\"{}\", {}) at {loc}",
+                    id.index(),
+                    name,
+                    self.fmt_ref(ty)
+                )
+                .unwrap();
+            }
+            Inst::Alloc { name, ty, span } => {
+                let loc = self.resolve_loc(*span);
+                writeln!(
+                    self.output,
+                    "{prefix}{label}%{} = alloc(\"{}\", {}) at {loc}",
+                    id.index(),
+                    name,
+                    self.fmt_ref(ty)
+                )
+                .unwrap();
+            }
+            Inst::Move { dst, src, span } => {
+                let loc = self.resolve_loc(*span);
+                writeln!(
+                    self.output,
+                    "{prefix}{label}%{} = move({}, {}) at {loc}",
+                    id.index(),
+                    self.fmt_ref(dst),
+                    self.fmt_ref(src)
+                )
+                .unwrap();
+            }
+            Inst::Copy { src, span } => {
+                let loc = self.resolve_loc(*span);
+                writeln!(
+                    self.output,
+                    "{prefix}{label}%{} = copy({}) at {loc}",
+                    id.index(),
+                    self.fmt_ref(src)
+                )
+                .unwrap();
+            }
+            Inst::TyPtr { pointee, span } => {
+                let loc = self.resolve_loc(*span);
+                writeln!(
+                    self.output,
+                    "{prefix}{label}%{} = ty.ptr({}) at {loc}",
+                    id.index(),
+                    self.fmt_ref(pointee)
+                )
+                .unwrap();
+            }
+            Inst::TyPtrMut { pointee, span } => {
+                let loc = self.resolve_loc(*span);
+                writeln!(
+                    self.output,
+                    "{prefix}{label}%{} = ty.ptr.mut({}) at {loc}",
+                    id.index(),
+                    self.fmt_ref(pointee)
+                )
+                .unwrap();
             }
             Inst::DeclStruct { body, span } => {
                 let loc = self.resolve_loc(*span);

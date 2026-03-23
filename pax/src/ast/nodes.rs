@@ -21,10 +21,69 @@ pub enum Item {
 pub struct FunDef {
     /// The name of the function
     pub name: Symbol,
+    /// The typed parameter list
+    pub params: Vec<Param>,
+    /// The return type (None means void)
+    pub ret_ty: Option<TypeExpr>,
     /// The function body
     pub body: BlockStmt,
     /// The span of the entire function definition
     pub span: Span,
+}
+
+/// A function parameter with name and type annotation
+#[derive(Debug, Serialize, PartialEq)]
+pub struct Param {
+    /// The parameter name
+    pub name: Symbol,
+    /// The type annotation
+    pub ty: TypeExpr,
+    /// The span of the entire parameter (name + type)
+    pub span: Span,
+}
+
+/// A type expression
+#[derive(Debug, Serialize, PartialEq)]
+pub enum TypeExpr {
+    /// A named primitive type (u8, i32, bool, etc.)
+    Primitive(PrimitiveType),
+    /// An immutable raw pointer: `*T`
+    Ptr(Box<TypeExpr>, Span),
+    /// A mutable raw pointer: `*mut T`
+    PtrMut(Box<TypeExpr>, Span),
+}
+
+impl TypeExpr {
+    /// Returns the span of this type expression.
+    pub fn span(&self) -> Span {
+        match self {
+            TypeExpr::Primitive(p) => p.span,
+            TypeExpr::Ptr(_, span) | TypeExpr::PtrMut(_, span) => *span,
+        }
+    }
+}
+
+/// A primitive type
+#[derive(Debug, Serialize, PartialEq)]
+pub struct PrimitiveType {
+    pub kind: PrimitiveKind,
+    pub span: Span,
+}
+
+/// The kinds of primitive types
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+pub enum PrimitiveKind {
+    U8,
+    U16,
+    U32,
+    U64,
+    I8,
+    I16,
+    I32,
+    I64,
+    F32,
+    F64,
+    Bool,
 }
 
 /// A statement in a block
@@ -34,6 +93,21 @@ pub enum Stmt {
     Expr(ExprStmt),
     /// A block of statements
     Block(BlockStmt),
+    /// A let binding statement
+    Let(LetStmt),
+}
+
+/// A let binding statement: `let name: type = expr;`
+#[derive(Debug, Serialize, PartialEq)]
+pub struct LetStmt {
+    /// The variable name
+    pub name: Symbol,
+    /// The type annotation
+    pub ty: TypeExpr,
+    /// The initializer expression
+    pub init: Expr,
+    /// The span of the entire let statement
+    pub span: Span,
 }
 
 /// An expression statement
@@ -67,6 +141,19 @@ pub enum Expr {
     Bin(BinExpr),
     /// A unary operation: `op expr`
     Unary(UnExpr),
+}
+
+impl Expr {
+    /// Returns the span of this expression.
+    pub fn span(&self) -> Span {
+        match self {
+            Expr::Lit(lit) => lit.span,
+            Expr::Name(name) => name.span,
+            Expr::Call(call) => call.span,
+            Expr::Bin(bin) => bin.span,
+            Expr::Unary(un) => un.span,
+        }
+    }
 }
 
 /// A literal value

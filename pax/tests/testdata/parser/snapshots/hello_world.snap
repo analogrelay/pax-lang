@@ -7,6 +7,8 @@ Mod(
   items: [
     Fun(FunDef(
       name: "main",
+      params: [],
+      ret_ty: None,
       body: BlockStmt(
         statements: [
           Expr(ExprStmt(

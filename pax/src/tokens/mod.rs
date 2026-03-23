@@ -45,6 +45,10 @@ pub enum TokenKind {
     OpenBrace,
     /// A closing brace "}"
     CloseBrace,
+    /// A colon separator (:)
+    Colon,
+    /// An arrow (->)
+    Arrow,
     /// A comma separator
     Comma,
     /// A semicolon statement terminator

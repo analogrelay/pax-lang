@@ -1,0 +1,7 @@
+fun greet(s: *u8) {
+    s;
+}
+
+fun main() {
+    greet("world");
+}

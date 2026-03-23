@@ -61,16 +61,24 @@ impl<'a> Tokenizer<'a> {
         } else if c.is_ascii_digit() {
             self.consume_number()
         } else if c == '-' {
-            // Look ahead to see if this is a negative number
-            let next_is_digit = self.cursor.source()[self.cursor.pos().offset + 1..]
+            // Look ahead to see if this is -> (arrow)
+            let next_char = self.cursor.source()[self.cursor.pos().offset + 1..]
                 .chars()
-                .next()
-                .map_or(false, |next| next.is_ascii_digit());
-            if next_is_digit {
-                self.consume_number()
+                .next();
+            if next_char == Some('>') {
+                let start = self.cursor.pos();
+                self.cursor.next(); // consume '-'
+                self.cursor.next(); // consume '>'
+                Token::new(TokenKind::Arrow, Span::new(start, 2))
             } else {
-                self.cursor.next(); // consume the minus
-                Token::new(TokenKind::Minus, Span::new(self.cursor.pos().add(-1), 1))
+                // Look ahead to see if this is a negative number
+                let next_is_digit = next_char.map_or(false, |next| next.is_ascii_digit());
+                if next_is_digit {
+                    self.consume_number()
+                } else {
+                    self.cursor.next(); // consume the minus
+                    Token::new(TokenKind::Minus, Span::new(self.cursor.pos().add(-1), 1))
+                }
             }
         } else if let Some(op) = self.try_operator() {
             op
@@ -106,6 +114,7 @@ impl<'a> Tokenizer<'a> {
             '{' => Some(Token::new(TokenKind::OpenBrace, Span::new(start, 1))),
             '}' => Some(Token::new(TokenKind::CloseBrace, Span::new(start, 1))),
             ',' => Some(Token::new(TokenKind::Comma, Span::new(start, 1))),
+            ':' => Some(Token::new(TokenKind::Colon, Span::new(start, 1))),
             ';' => Some(Token::new(TokenKind::Semicolon, Span::new(start, 1))),
             _ => None,
         }

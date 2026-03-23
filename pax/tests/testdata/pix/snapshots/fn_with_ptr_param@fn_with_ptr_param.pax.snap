@@ -1,0 +1,16 @@
+---
+source: pax/tests/pix.rs
+expression: formatted
+input_file: pax/tests/testdata/pix/fn_with_ptr_param.pax
+---
+%7 = decl.struct({
+  print: %6 = block.inline({
+    %4 = func(ret=@ty.void, body={
+      %0 = ty.ptr(@ty.u8) at 1:14
+      %1 = param("s", %0) at 1:11
+      %2 = dbg.stmt at 2:5
+      %3 = copy(%1) at 2:5
+    }) at 1:1
+    %5 = break.inline(%6, %4) at 1:1
+  }) at 1:1
+}) at 1:1

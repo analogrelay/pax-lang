@@ -1,0 +1,13 @@
+---
+source: pax/tests/pixe.rs
+expression: formatted
+input_file: pax/tests/testdata/pixe/main_with_ptr.pax
+---
+export fun main[@0]() -> void:
+  %0:*u8 = const ""world"" at 6:11
+  %1:*u8 = move %0 at 6:5
+  %2:void = call greet[@1](%1) at 6:5
+
+fun greet[@1](s: *u8) -> void:
+  %0:*u8 = const 0 at 1:11
+  drop %0 at 1:1

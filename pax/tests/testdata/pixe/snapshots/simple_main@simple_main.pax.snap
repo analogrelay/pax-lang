@@ -1,0 +1,9 @@
+---
+source: pax/tests/pixe.rs
+expression: formatted
+input_file: pax/tests/testdata/pixe/simple_main.pax
+---
+export fun main[@0]() -> void:
+  %0:i32 = const 42 at 2:18
+  %1:i32 = move %0 at 2:5
+  drop %1 at 1:1

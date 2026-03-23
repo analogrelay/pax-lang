@@ -51,6 +51,7 @@ macro_rules! output_kinds {
 output_kinds! {
     AST => "ast",
     PIX => "pix",
+    PIXE => "pixe",
     CRANELIFT_IR => "clif",
     LINKED => "linked",
 }

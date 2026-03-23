@@ -5,7 +5,7 @@ input_file: pax/tests/testdata/pix/fn_nested_call.pax
 ---
 %7 = decl.struct({
   outer: %6 = block.inline({
-    %4 = func(body={
+    %4 = func(ret=@ty.void, body={
       %0 = dbg.stmt at 2:25
       %1 = decl.val("println") at 2:5
       %2 = lit.str("from outer") at 2:13

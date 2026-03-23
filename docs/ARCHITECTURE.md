@@ -15,9 +15,9 @@ Source Code (.pax)
     ↓
 [Parser] → Abstract Syntax Tree (AST)
     ↓
-[PIX Generator] → PIX (Pax Intermediate eXpression) — untyped
+[PIX Generator] → PIX (Pax Intermediate eXpression) — untyped, flat
     ↓
-[Semantic Analysis] → Type resolution, symbol resolution, comptime evaluation
+[PIX Evaluator] → PIXe (evaluated) — typed SSA, per-function, with ownership ops
     ↓
 [Cranelift Codegen] → Machine Code / Object Files
     ↓
@@ -28,13 +28,13 @@ Source Code (.pax)
 
 As of now, the compiler implements:
 
-- **Tokenizer**: Lexical analysis complete
-- **Parser**: Basic expression and function parsing
-- **AST**: Core AST node definitions
-- **PIX IR**: Untyped intermediate representation, lowering from AST, text formatter
-- **Semantic Analysis**: Not yet implemented (type resolution, symbol resolution)
-- **Comptime Interpreter**: Not yet implemented
-- **Cranelift Backend**: Scaffolded, basic string-only codegen
+- **Tokenizer**: Lexical analysis complete (identifiers, keywords, literals, operators, type annotation tokens)
+- **Parser**: Expression, function, and let-binding parsing with type annotations
+- **AST**: Core AST node definitions including `TypeExpr`, `Param`, `LetStmt`
+- **PIX IR**: Untyped intermediate representation with type-carrying instructions (`Param`, `Alloc`, `Move`, `Copy`, `TyPtr`, `TyPtrMut`), text formatter
+- **PIXe IR**: Typed SSA intermediate representation with per-function instruction streams, ownership operations (`move`, `borrow`, `drop`), lifetime tracking, constant folding
+- **PIX Evaluator**: Bridges PIX → PIXe (name resolution, type resolution, literal coercion, comptime constant folding, reachability analysis)
+- **Cranelift Backend**: Scaffolded, basic string-only codegen (reads AST directly, not yet consuming PIXe)
 
 ## Compilation Phases
 
@@ -73,9 +73,14 @@ The parser consumes tokens and builds an Abstract Syntax Tree (AST). It uses a r
 
 ```
 module       → function*
-function     → 'fun' IDENTIFIER '(' ')' block
+function     → 'fun' IDENTIFIER '(' params? ')' (':' type)? block
+params       → param (',' param)*
+param        → IDENTIFIER ':' type
+type         → primitive | '*' type | '*' 'mut' type
+primitive    → 'u8' | 'u16' | 'u32' | 'u64' | 'i8' | 'i16' | 'i32' | 'i64' | 'f32' | 'f64' | 'bool'
 block        → '{' statement* '}'
-statement    → expr_stmt | block
+statement    → let_stmt | expr_stmt | block
+let_stmt     → 'let' IDENTIFIER ':' type '=' expression ';'
 expr_stmt    → expression ';'?
 expression   → equality
 equality     → comparison ( '==' comparison )*
@@ -91,8 +96,12 @@ primary      → NUMBER | STRING | IDENTIFIER | '(' expression ')'
 
 - `Module`: Top-level container for all items
 - `Item`: Function definitions (more variants planned)
-- `FunctionDef`: Name, parameters, body
-- `Stmt`: Statements (expression statements, blocks)
+- `FunctionDef`: Name, typed parameters (`Vec<Param>`), optional return type (`TypeExpr`), body
+- `Param`: Named, typed function parameter (`name: Symbol`, `ty: TypeExpr`)
+- `TypeExpr`: Type annotations — `Primitive`, `Ptr`, `PtrMut` variants
+- `PrimitiveType`: Built-in types (`u8`–`u64`, `i8`–`i64`, `f32`, `f64`, `bool`)
+- `Stmt`: Statements (expression statements, let bindings, blocks)
+- `LetStmt`: Local variable binding (`name: Symbol`, `ty: TypeExpr`, `initializer: Expr`)
 - `Expr`: Expressions (literals, names, calls, binary/unary ops, grouping)
 
 **Key Design Decisions**:
@@ -120,7 +129,7 @@ PIX (Pax Intermediate eXpression) is the mid-level intermediate representation g
 **Key Types**:
 
 - `PixStream`: Append-only instruction stream with namespace labels
-- `Inst`: Enum with 19 instruction variants (literals, arithmetic, comparisons, blocks, functions, calls, declarations, debug, errors)
+- `Inst`: Enum with instruction variants (literals, arithmetic, comparisons, blocks, functions with typed params/return types, calls, declarations, local bindings via `Alloc`/`Move`/`Copy`, type constructors `TyPtr`/`TyPtrMut`, debug, errors)
 - `Ref`: Reference to an instruction result or a predefined constant (types like `@ty.u32`, values like `@val.true`)
 - `InstRange`: Contiguous range of instructions for block bodies, argument lists
 - `PixGen`: AST-to-PIX lowerer with scope chain tracking
@@ -149,43 +158,99 @@ The PIX text format is a human-readable representation for debugging and snapsho
 `PixGen` maintains a `Vec<ScopeFrame>` tracking lexical context:
 
 - `ScopeFrame::Namespace`: Module-level scope with `IndexMap<Symbol, Id<Inst>>` for declaration names
-- `ScopeFrame::Block`: Function/block scope (no bindings yet — local variables will be added in future)
+- `ScopeFrame::Block`: Function/block scope (for lexical nesting)
+- `ScopeFrame::Local`: Local variable bindings (`IndexMap<Symbol, Ref>`) — `Alloc` slots registered here, resolved via `Copy` on name lookup
 
-### Phase 4: Semantic Analysis
+### Phase 4: PIX Evaluation (PIXe Generation)
 
-**Module**: (not yet implemented)
+**Module**: `pax/src/pixe/`
 
-Semantic analysis operates on the PIX stream to perform:
+PIXe (Pax Intermediate eXpression, evaluated) is the typed SSA intermediate representation produced by evaluating PIX. Unlike PIX, PIXe organizes code into a function table with per-function instruction streams, explicit types on all values, and first-class ownership operations.
 
-1. **Symbol Resolution**: Resolve `DeclVal` instructions to their declarations
-2. **Type Inference & Checking**: Infer and validate types for all instructions
-3. **Comptime Evaluation**: Interpret comptime-eligible code at compile time
+**PIXe Characteristics**:
 
-This phase will annotate or transform the PIX stream with type information and resolved references.
+- Typed SSA: every instruction produces a typed value (`%N:type`)
+- Per-function instruction streams (not one flat stream for the whole module)
+- Explicit ownership: `move`, `borrow` (shared/exclusive), and `drop` instructions
+- Lifetime tracking with named lifetimes for borrow scopes
+- Function table with export table for externally-visible entry points
+- Spans preserved on every instruction for error reporting
 
-### Phase 5: Comptime Interpretation
+**Key Types** (see `pax/src/pixe/inst.rs`):
 
-**Module**: (not yet implemented)
+- `PixeModule`: Module containing `MonoVec<Func>` function table and `Vec<(Id<Func>, Symbol)>` export table
+- `Func`: Function with name, params, return type, body `MonoVec<Inst>`, and lifetimes
+- `Inst`: Typed instruction enum — constants, arithmetic, comparison, logic, function calls, returns, ownership operations
+- `Type`: Concrete type enum — `U8`–`Bool`, `Void`, `Ptr(Box<Type>)`, `PtrMut(Box<Type>)`
+- `BorrowKind`: `Shared` or `Exclusive`
+- `Lifetime(Symbol)`: Named lifetime for borrow tracking
 
-The comptime interpreter executes PIX code and produces "evaluated PIX" (ePIX) for use in later compilation stages.
+**PIX Evaluator** (`PixEval`, see `pax/src/pixe/eval.rs`):
 
+The evaluator is the sole bridge between PIX and PIXe. It reads a `PixStream` and produces a `PixeModule` through several phases:
+
+1. **Namespace discovery**: Scan root `DeclStruct` to build module-level name → PIX ID map
+2. **Root collection**: Find root functions (e.g., `main`) in the namespace
+3. **Function evaluation**: Process each reachable function with a work queue for transitive call discovery
+4. **Export table**: Root functions are marked as exports
+5. **Call patching**: Resolve callee references after all functions are processed
+
+Within each function, the evaluator performs:
+
+- **Name resolution**: `DeclVal` → concrete PIXe references (functions or local slots)
+- **Type resolution**: PIX `Ref` predefined types → `pixe::Type`
+- **Literal coercion**: `LitInt`/`LitFloat` coerced to context type, `LitStr` → `Ptr(U8)`
+- **Constant folding**: Arithmetic on compile-time-known values
+- **Ownership emission**: `Move` for value transfers, `Drop` at scope end
+- **Lifetime generation**: Fresh named lifetimes for borrow scopes
+
+**PIXe Text Format** (`PixeFmt`, see `pax/src/pixe/fmt.rs`):
+
+Human-readable format for debugging and snapshot testing:
+
+```
+export fun main[@0]() -> void:
+  %0:i32 = const 42 at 2:18
+  %1:i32 = move %0 at 2:5
+  drop %1 at 1:1
+
+fun helper[@1](x: i32) -> i32:
+  %0:i32 = const 0 at 4:15
+  %1:i32 = add %0, %0 at 5:5
+  drop %0 at 3:1
+```
+
+Features:
+- `export` prefix on exported functions
+- `@N` function IDs in brackets after name
+- `%N:type` for typed instruction results
+- `at LINE:COL` source location on every instruction
+- Void/effectful instructions (e.g., `drop`, `ret`) omit the `%N:type =` prefix
+
+### Phase 5: Comptime Evaluation
+
+**Module**: Partially implemented in `pax/src/pixe/eval.rs`
+
+The comptime interpreter executes compile-time-evaluable code to produce optimized output.
+
+**Currently Implemented**:
+
+- **Constant folding**: Arithmetic on literal integer and float values (add, sub, mul, div)
+- **Integer overflow detection**: Validate literal values fit their annotated type
+- **Literal type coercion**: Coerce untyped literals to their context type
+
+**Future** (not yet implemented):
+
+- **Comptime function calls**: Execute entire functions at compile time
 - **Type-level computation**: Generate types based on compile-time values
 - **Code generation**: Emit functions and data structures procedurally
-- **Constant evaluation**: Compute constant values at compile time
 - **Static assertions**: Validate invariants during compilation
-
-**Comptime Execution Model**:
-
-1. Interpret PIX instructions in compiler
-2. Update semantic context, symbol tables, and type information
-3. Emit ePIX artifacts
-4. Continue compilation with generated artifacts
 
 This is similar to Zig's comptime model, allowing rich metaprogramming capabilities.
 
 ### Phase 6: Code Generation (Cranelift)
 
-**Module**: (not yet implemented)
+**Module**: `pax/src/codegen/` (scaffolded)
 
 The backend uses [Cranelift](https://github.com/bytecodealliance/wasmtime/tree/main/cranelift) to generate machine code:
 
@@ -196,12 +261,14 @@ The backend uses [Cranelift](https://github.com/bytecodealliance/wasmtime/tree/m
 - Maintained by Bytecode Alliance (used in Wasmtime)
 - Lower-level control than LLVM with simpler interface
 
-**Lowering Process**:
+**Lowering Process** (planned):
 
-1. Translate ePIX to Cranelift IR
+1. Translate PIXe to Cranelift IR (currently reads AST directly as a stopgap)
 2. Run Cranelift's optimization passes
 3. Generate machine code for target architecture
 4. Emit object files (ELF, Mach-O, PE/COFF)
+
+**Note**: The current codegen reads the AST directly and only supports basic string-literal programs. Future work will switch to consuming the `PixeModule` as input.
 
 **Target Architectures** (planned):
 
@@ -340,6 +407,8 @@ For example, `tests/parser/` contains:
 
 PIX snapshot tests in `tests/pix.rs` use `insta::glob!` to discover `testdata/pix/*.pax` files, generate PIX and format it via `PixFmt`, then compare with `assert_snapshot!`.
 
+PIXe snapshot tests in `tests/pixe.rs` follow the same pattern: discover `testdata/pixe/*.pax` files, run the full pipeline (tokenize → parse → PIX gen → PIXe eval), format via `PixeFmt`, and compare with `assert_snapshot!`.
+
 Tests parse the `.pax` file and compare against baselines. Update baselines with:
 
 ```bash
@@ -363,7 +432,7 @@ Plan to add fuzzing for:
 Command-line interface for the compiler:
 
 ```bash
-paxc input.pax --emit [ast|pix|binary] -o output_dir
+paxc input.pax --emit [ast|pix|pixe|binary] -o output_dir
 ```
 
 **Flags** (planned):

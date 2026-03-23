@@ -12,6 +12,7 @@ pub mod output;
 mod package;
 pub mod parser;
 pub mod pix;
+pub mod pixe;
 mod session;
 pub mod sources;
 mod symbols;

@@ -41,6 +41,21 @@ impl<T> MonoVec<T> {
     }
 }
 
+impl<T: std::fmt::Debug> std::fmt::Debug for MonoVec<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_list().entries(self.data.iter()).finish()
+    }
+}
+
+impl<T: Serialize> Serialize for MonoVec<T> {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        self.data.serialize(serializer)
+    }
+}
+
 impl<T> Index<Id<T>> for MonoVec<T> {
     type Output = T;
 

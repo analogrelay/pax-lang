@@ -121,14 +121,34 @@ pub enum Inst {
     BreakInline { target: Ref, value: Ref, span: Span },
 
     // Functions
-    /// A function definition with a body.
-    Func { body: InstRange, span: Span },
+    /// A function definition with a body and optional return type.
+    Func {
+        body: InstRange,
+        ret_ty: Ref,
+        span: Span,
+    },
+    /// A function parameter with name and type.
+    Param { name: Symbol, ty: Ref, span: Span },
     /// A function call with callee and contiguous arguments.
     Call {
         callee: Ref,
         args: InstRange,
         span: Span,
     },
+
+    // Local bindings
+    /// Creates a named typed local slot.
+    Alloc { name: Symbol, ty: Ref, span: Span },
+    /// Transfers ownership of a value into a slot.
+    Move { dst: Ref, src: Ref, span: Span },
+    /// Copies a value from a slot (valid for Copy types).
+    Copy { src: Ref, span: Span },
+
+    // Type constructors
+    /// An immutable raw pointer type: `*T`.
+    TyPtr { pointee: Ref, span: Span },
+    /// A mutable raw pointer type: `*mut T`.
+    TyPtrMut { pointee: Ref, span: Span },
 
     // Declarations
     /// A struct/module container declaration with a body of named members.
@@ -163,7 +183,13 @@ impl Inst {
             | Inst::BlockInline { span, .. }
             | Inst::BreakInline { span, .. }
             | Inst::Func { span, .. }
+            | Inst::Param { span, .. }
             | Inst::Call { span, .. }
+            | Inst::Alloc { span, .. }
+            | Inst::Move { span, .. }
+            | Inst::Copy { span, .. }
+            | Inst::TyPtr { span, .. }
+            | Inst::TyPtrMut { span, .. }
             | Inst::DeclStruct { span, .. }
             | Inst::DeclVal { span, .. }
             | Inst::DbgStmt { span, .. }

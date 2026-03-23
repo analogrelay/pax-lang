@@ -5,7 +5,7 @@ input_file: pax/tests/testdata/pix/single_fn_empty.pax
 ---
 %3 = decl.struct({
   empty: %2 = block.inline({
-    %0 = func(body={
+    %0 = func(ret=@ty.void, body={
     }) at 1:1
     %1 = break.inline(%2, %0) at 1:1
   }) at 1:1

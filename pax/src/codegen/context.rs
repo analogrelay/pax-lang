@@ -250,6 +250,10 @@ fn compile_stmt(
         Stmt::Block(block_stmt) => {
             compile_block(module, string_pool, builtins, builder, comments, block_stmt)
         }
+        Stmt::Let(_) => {
+            // TODO: Implement let binding codegen
+            Err(crate::ErrorKind::Codegen.with_detail("let bindings not yet supported in codegen"))
+        }
     }
 }
 

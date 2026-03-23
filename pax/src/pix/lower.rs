@@ -7,6 +7,23 @@ use crate::Symbol;
 use super::inst::{Inst, InstRange, Ref};
 use super::PixStream;
 
+/// Maps an AST `PrimitiveKind` to its corresponding predefined PIX `Ref` constant.
+fn primitive_to_ref(kind: PrimitiveKind) -> Ref {
+    match kind {
+        PrimitiveKind::U8 => Ref::TyU8,
+        PrimitiveKind::U16 => Ref::TyU16,
+        PrimitiveKind::U32 => Ref::TyU32,
+        PrimitiveKind::U64 => Ref::TyU64,
+        PrimitiveKind::I8 => Ref::TyI8,
+        PrimitiveKind::I16 => Ref::TyI16,
+        PrimitiveKind::I32 => Ref::TyI32,
+        PrimitiveKind::I64 => Ref::TyI64,
+        PrimitiveKind::F32 => Ref::TyF32,
+        PrimitiveKind::F64 => Ref::TyF64,
+        PrimitiveKind::Bool => Ref::TyBool,
+    }
+}
+
 /// Scope frame types maintained during PIX generation.
 ///
 /// The scope chain tracks the current lexical context as PixGen
@@ -18,6 +35,8 @@ enum ScopeFrame {
     Namespace { names: IndexMap<Symbol, Id<Inst>> },
     /// A block scope that tracks the current block's instruction range.
     Block,
+    /// A local binding scope that tracks `Alloc` slots by name.
+    Local { bindings: IndexMap<Symbol, Ref> },
 }
 
 /// The PIX generator: traverses an AST and produces a PIX instruction stream.
@@ -90,14 +109,47 @@ impl PixGen {
         // Push a block scope for the function
         self.scopes.push(ScopeFrame::Block);
 
-        // Lower the function body
-        let body_range = self.gen_block(&fun.body);
+        // Push a local binding scope for parameters
+        self.scopes.push(ScopeFrame::Local {
+            bindings: IndexMap::new(),
+        });
+
+        // Lower parameters: emit Param instructions and register them in the local scope
+        let body_start = self.stream.next_id();
+        for param in &fun.params {
+            let ty_ref = self.lower_type(&param.ty);
+            let param_id = self.stream.push(Inst::Param {
+                name: param.name,
+                ty: ty_ref,
+                span: param.span,
+            });
+            // Register parameter in local scope so it can be referenced by name
+            self.register_local(param.name, Ref::Inst(param_id));
+        }
+
+        // Lower the function body statements directly (not through gen_block,
+        // since we already started the body with params)
+        for stmt in &fun.body.statements {
+            self.gen_stmt(stmt);
+        }
+        let body_end = self.stream.next_id();
+        let body_range = InstRange::new(body_start, body_end);
+
+        // Lower return type annotation
+        let ret_ty = match &fun.ret_ty {
+            Some(ty_expr) => self.lower_type(ty_expr),
+            None => Ref::TyVoid,
+        };
 
         // Emit the Func instruction
         let func_id = self.stream.push(Inst::Func {
             body: body_range,
+            ret_ty,
             span: fun.span,
         });
+
+        // Pop the local binding scope
+        self.scopes.pop();
 
         // Pop the block scope
         self.scopes.pop();
@@ -151,9 +203,17 @@ impl PixGen {
     fn gen_block(&mut self, block: &BlockStmt) -> InstRange {
         let start = self.stream.next_id();
 
+        // Push a local binding scope for this block
+        self.scopes.push(ScopeFrame::Local {
+            bindings: IndexMap::new(),
+        });
+
         for stmt in &block.statements {
             self.gen_stmt(stmt);
         }
+
+        // Pop the local binding scope
+        self.scopes.pop();
 
         let end = self.stream.next_id();
         InstRange::new(start, end)
@@ -188,6 +248,37 @@ impl PixGen {
                     body: range,
                     span: block.span,
                 })
+            }
+            Stmt::Let(let_stmt) => {
+                // Emit debug statement boundary
+                self.stream.push(Inst::DbgStmt {
+                    span: let_stmt.span,
+                });
+
+                // Lower the initializer expression first
+                let init_ref = self.gen_expr(&let_stmt.init);
+
+                // Lower the type annotation
+                let ty_ref = self.lower_type(&let_stmt.ty);
+
+                // Emit the Alloc instruction for the local slot
+                let alloc_id = self.stream.push(Inst::Alloc {
+                    name: let_stmt.name,
+                    ty: ty_ref,
+                    span: let_stmt.span,
+                });
+
+                // Emit the Move instruction to transfer the initializer into the slot
+                let move_id = self.stream.push(Inst::Move {
+                    dst: Ref::Inst(alloc_id),
+                    src: init_ref,
+                    span: let_stmt.span,
+                });
+
+                // Register the alloc slot in the current local scope
+                self.register_local(let_stmt.name, Ref::Inst(alloc_id));
+
+                move_id
             }
         }
     }
@@ -225,11 +316,23 @@ impl PixGen {
         Ref::Inst(id)
     }
 
-    /// Lowers a name reference to a PIX `DeclVal` instruction.
+    /// Lowers a name reference.
     ///
-    /// All name references are currently namespace-level (no local bindings in the AST),
-    /// so this always emits a `DeclVal` with the symbolic name for deferred resolution.
+    /// First checks local binding scopes for a matching `Alloc` slot; if found,
+    /// emits a `Copy` instruction. Otherwise emits a `DeclVal` for deferred
+    /// namespace-level resolution.
     fn gen_name(&mut self, name: &Name) -> Ref {
+        // Check local binding scopes (innermost first)
+        if let Some(alloc_ref) = self.resolve_local(name.name) {
+            // Emit a Copy from the local slot
+            let id = self.stream.push(Inst::Copy {
+                src: alloc_ref,
+                span: name.span,
+            });
+            return Ref::Inst(id);
+        }
+
+        // Fall back to namespace-level DeclVal
         let id = self.stream.push(Inst::DeclVal {
             name: name.name,
             span: name.span,
@@ -315,6 +418,56 @@ impl PixGen {
             }),
         };
         Ref::Inst(id)
+    }
+
+    /// Lowers an AST `TypeExpr` to a PIX `Ref`.
+    ///
+    /// Primitive types map to predefined `Ref` constants; pointer types emit
+    /// `TyPtr` or `TyPtrMut` instructions and return a reference to them.
+    fn lower_type(&mut self, ty: &TypeExpr) -> Ref {
+        match ty {
+            TypeExpr::Primitive(prim) => primitive_to_ref(prim.kind),
+            TypeExpr::Ptr(inner, span) => {
+                let pointee = self.lower_type(inner);
+                let id = self.stream.push(Inst::TyPtr {
+                    pointee,
+                    span: *span,
+                });
+                Ref::Inst(id)
+            }
+            TypeExpr::PtrMut(inner, span) => {
+                let pointee = self.lower_type(inner);
+                let id = self.stream.push(Inst::TyPtrMut {
+                    pointee,
+                    span: *span,
+                });
+                Ref::Inst(id)
+            }
+        }
+    }
+
+    /// Registers a local binding in the nearest enclosing `Local` scope.
+    fn register_local(&mut self, name: Symbol, alloc_ref: Ref) {
+        for scope in self.scopes.iter_mut().rev() {
+            if let ScopeFrame::Local { bindings } = scope {
+                bindings.insert(name, alloc_ref);
+                return;
+            }
+        }
+    }
+
+    /// Resolves a name against local binding scopes (innermost first).
+    ///
+    /// Returns `Some(Ref)` if the name matches a local `Alloc` slot, `None` otherwise.
+    fn resolve_local(&self, name: Symbol) -> Option<Ref> {
+        for scope in self.scopes.iter().rev() {
+            if let ScopeFrame::Local { bindings } = scope {
+                if let Some(r) = bindings.get(&name) {
+                    return Some(*r);
+                }
+            }
+        }
+        None
     }
 
     /// Registers a name in the nearest enclosing namespace scope.
@@ -441,6 +594,124 @@ mod tests {
             let sym = Symbol::intern("orphan");
             // This should silently do nothing since there's no namespace to register in
             lowerer.register_name(sym, id);
+        });
+    }
+
+    #[test]
+    fn lower_type_primitives() {
+        let mut lowerer = PixGen::new();
+        let span = dummy_span();
+
+        // All primitive types should map to predefined Ref constants
+        assert_eq!(
+            lowerer.lower_type(&TypeExpr::Primitive(PrimitiveType {
+                kind: PrimitiveKind::I32,
+                span
+            })),
+            Ref::TyI32
+        );
+        assert_eq!(
+            lowerer.lower_type(&TypeExpr::Primitive(PrimitiveType {
+                kind: PrimitiveKind::U8,
+                span
+            })),
+            Ref::TyU8
+        );
+        assert_eq!(
+            lowerer.lower_type(&TypeExpr::Primitive(PrimitiveType {
+                kind: PrimitiveKind::Bool,
+                span
+            })),
+            Ref::TyBool
+        );
+    }
+
+    #[test]
+    fn lower_type_pointer() {
+        let mut lowerer = PixGen::new();
+        let span = dummy_span();
+
+        // *u8 should emit a TyPtr instruction
+        let inner = TypeExpr::Primitive(PrimitiveType {
+            kind: PrimitiveKind::U8,
+            span,
+        });
+        let result = lowerer.lower_type(&TypeExpr::Ptr(Box::new(inner), span));
+        assert!(matches!(result, Ref::Inst(_)));
+
+        // The emitted instruction should be TyPtr
+        if let Ref::Inst(id) = result {
+            assert!(matches!(lowerer.stream.get(id), Inst::TyPtr { .. }));
+        }
+    }
+
+    #[test]
+    fn lower_type_mut_pointer() {
+        let mut lowerer = PixGen::new();
+        let span = dummy_span();
+
+        // *mut u8 should emit a TyPtrMut instruction
+        let inner = TypeExpr::Primitive(PrimitiveType {
+            kind: PrimitiveKind::U8,
+            span,
+        });
+        let result = lowerer.lower_type(&TypeExpr::PtrMut(Box::new(inner), span));
+        assert!(matches!(result, Ref::Inst(_)));
+
+        if let Ref::Inst(id) = result {
+            assert!(matches!(lowerer.stream.get(id), Inst::TyPtrMut { .. }));
+        }
+    }
+
+    #[test]
+    fn register_and_resolve_local() {
+        with_session(|| {
+            let mut lowerer = PixGen::new();
+
+            // Push a local scope
+            lowerer.scopes.push(ScopeFrame::Local {
+                bindings: IndexMap::new(),
+            });
+
+            let sym = Symbol::intern("x");
+            let alloc_ref = Ref::Inst(Id::<Inst>::new(0));
+
+            // Register and resolve
+            lowerer.register_local(sym, alloc_ref);
+            assert_eq!(lowerer.resolve_local(sym), Some(alloc_ref));
+
+            // Unknown name should return None
+            let unknown = Symbol::intern("y");
+            assert_eq!(lowerer.resolve_local(unknown), None);
+        });
+    }
+
+    #[test]
+    fn local_scope_shadowing() {
+        with_session(|| {
+            let mut lowerer = PixGen::new();
+
+            // Push outer local scope with x = Inst(0)
+            lowerer.scopes.push(ScopeFrame::Local {
+                bindings: IndexMap::new(),
+            });
+            let sym = Symbol::intern("x");
+            let outer_ref = Ref::Inst(Id::<Inst>::new(0));
+            lowerer.register_local(sym, outer_ref);
+
+            // Push inner local scope with x = Inst(1)
+            lowerer.scopes.push(ScopeFrame::Local {
+                bindings: IndexMap::new(),
+            });
+            let inner_ref = Ref::Inst(Id::<Inst>::new(1));
+            lowerer.register_local(sym, inner_ref);
+
+            // Inner scope shadows outer
+            assert_eq!(lowerer.resolve_local(sym), Some(inner_ref));
+
+            // Pop inner scope, outer is visible again
+            lowerer.scopes.pop();
+            assert_eq!(lowerer.resolve_local(sym), Some(outer_ref));
         });
     }
 }
